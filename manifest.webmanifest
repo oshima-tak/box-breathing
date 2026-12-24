@@ -1,0 +1,25 @@
+{
+  "name": "ボックス呼吸法 — 瞑想タイマー",
+  "short_name": "呼吸",
+  "description": "吸う・止める・吐く・止めるを繰り返すボックス呼吸法の瞑想タイマー",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f7f4ef",
+  "theme_color": "#f7f4ef",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+<meta name="theme-color" content="#f7f4ef" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#3d3b3a" media="(prefers-color-scheme: dark)" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="呼吸" />
+<link rel="manifest" href="./manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<title>ボックス呼吸法 — 瞑想タイマー</title>
+<script>
+  (() => {
+    const param = new URLSearchParams(window.location.search).get("scoutTheme");
+    const theme =
+      param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", theme);
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --cp-bg: #f7f4ef;
+  --cp-bg-elevated: #fcfbf8;
+  --cp-surface: #ffffff;
+  --cp-surface-soft: #f5f5f5;
+  --cp-border: #dedede;
+  --cp-border-strong: #919191;
+  --cp-text: #242424;
+  --cp-text-muted: #5c5c5c;
+  --cp-text-soft: #6f6f6f;
+  --cp-accent: #6f8ba3;
+  --cp-accent-hover: #5d778d;
+  --cp-accent-soft: rgba(111, 139, 163, 0.10);
+  --cp-accent-fg: #ffffff;
+  --cp-success: #16a34a;
+  --cp-danger: #dc2626;
+  --cp-warning: #f59e0b;
+  --cp-link: #0078d4;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
+  --cp-overlay: rgba(255, 255, 255, 0.8);
+  --cp-panel: rgba(255, 255, 255, 0.86);
+  --cp-panel-strong: rgba(255, 255, 255, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.55);
+  --cp-highlight: rgba(111, 139, 163, 0.14);
+  --phase-inhale: #6f8ba3;
+  --phase-hold: #8a93a6;
+  --phase-exhale: #7d9e88;
+  --phase-color: var(--phase-inhale);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --cp-bg: #3d3b3a;
+  --cp-bg-elevated: #343231;
+  --cp-surface: #292929;
+  --cp-surface-soft: #2e2e2e;
+  --cp-border: #474747;
+  --cp-border-strong: #5f5f5f;
+  --cp-text: #dedede;
+  --cp-text-muted: #919191;
+  --cp-text-soft: #b0b0b0;
+  --cp-accent: #93b0c4;
+  --cp-accent-hover: #a6bfd0;
+  --cp-accent-soft: rgba(147, 176, 196, 0.14);
+  --cp-accent-fg: #1a1a1a;
+  --cp-success: #4ade80;
+  --cp-danger: #f87171;
+  --cp-warning: #fbbf24;
+  --cp-link: #4da6ff;
+  --cp-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
+  --cp-overlay: rgba(41, 41, 41, 0.88);
+  --cp-panel: rgba(41, 41, 41, 0.72);
+  --cp-panel-strong: rgba(41, 41, 41, 0.96);
+  --cp-sheen: rgba(255, 255, 255, 0.04);
+  --cp-highlight: rgba(147, 176, 196, 0.12);
+  --phase-inhale: #93b0c4;
+  --phase-hold: #a7adba;
+  --phase-exhale: #9dbfa8;
+  --phase-color: var(--phase-inhale);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: var(--cp-bg);
+  color: var(--cp-text);
+  font-family: "Segoe UI", Aptos, Calibri, -apple-system, BlinkMacSystemFont, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(24px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right))
+           calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  gap: 20px;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0;
+  letter-spacing: 0.04em;
+  color: var(--cp-text-muted);
+}
+
+.stage {
+  position: relative;
+  width: min(92vw, 540px);
+  aspect-ratio: 1;
+}
+
+.stage svg { width: 100%; height: 100%; overflow: visible; }
+
+.track {
+  fill: none;
+  stroke: var(--cp-border);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.progress {
+  fill: none;
+  stroke: var(--phase-color);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: opacity 0.3s ease, stroke 0.8s ease;
+}
+
+.marker { fill: var(--phase-color); transition: fill 0.8s ease; }
+.marker-halo { fill: var(--phase-color); opacity: 0.18; transition: fill 0.8s ease; }
+
+.breath-orb {
+  fill: var(--phase-color);
+  fill-opacity: 0.12;
+  stroke: var(--phase-color);
+  stroke-width: 1.5;
+  transition: fill 0.8s ease, stroke 0.8s ease;
+}
+
+.center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+#phaseLabel {
+  font-size: clamp(1.75rem, 8vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--cp-text);
+}
+
+#phaseCount {
+  font-family: Consolas, "Courier New", Courier, monospace;
+  font-size: clamp(2.5rem, 12vw, 3.75rem);
+  font-weight: 300;
+  line-height: 1;
+  color: var(--phase-color);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.8s ease;
+}
+
+#phaseHint {
+  font-size: 0.8125rem;
+  color: var(--cp-text-soft);
+  letter-spacing: 0.06em;
+}
+
+.readout {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 14px 26px;
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: 16px;
+  box-shadow: 0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14);
+}
+
+.readout div { text-align: center; }
+
+.readout .value {
+  font-family: Consolas, "Courier New", Courier, monospace;
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cp-text);
+}
+
+.readout .label {
+  font-size: 0.6875rem;
+  color: var(--cp-text-soft);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+.total-bar {
+  width: min(92vw, 540px);
+  height: 6px;
+  background: var(--cp-surface-soft);
+  border: 1px solid var(--cp-border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+#totalFill {
+  height: 100%;
+  width: 0%;
+  background: var(--phase-color);
+  border-radius: 999px;
+  transition: background 0.8s ease;
+}
+
+.controls { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+
+button {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  padding: 10px 24px;
+  border-radius: 0.625rem;
+  border: 1px solid var(--cp-border-strong);
+  background: var(--cp-surface);
+  color: var(--cp-text);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+button:hover { background: var(--cp-surface-soft); }
+
+button.primary {
+  background: var(--cp-accent);
+  border-color: var(--cp-accent);
+  color: var(--cp-accent-fg);
+  font-weight: 600;
+  min-width: 130px;
+}
+
+button.primary:hover { background: var(--cp-accent-hover); border-color: var(--cp-accent-hover); }
+
+.settings {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 16px 24px;
+  background: var(--cp-surface);
+  border: 1px solid var(--cp-border);
+  border-radius: 16px;
+  box-shadow: 0 0 2px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.14);
+}
+
+#testSound { padding: 7px 16px; font-size: 0.8125rem; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.field label {
+  font-size: 0.6875rem;
+  color: var(--cp-text-soft);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.field select {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  padding: 7px 10px;
+  border-radius: 0.625rem;
+  border: 1px solid var(--cp-border-strong);
+  background: var(--cp-bg-elevated);
+  color: var(--cp-text);
+  cursor: pointer;
+}
+
+.field .inline { display: flex; align-items: center; gap: 6px; }
+
+.field input[type="number"] {
+  font-family: inherit;
+  font-size: 0.9375rem;
+  width: 4.5rem;
+  padding: 7px 8px;
+  border-radius: 0.625rem;
+  border: 1px solid var(--cp-border-strong);
+  background: var(--cp-bg-elevated);
+  color: var(--cp-text);
+  text-align: right;
+}
+
+.field .unit { font-size: 0.8125rem; color: var(--cp-text-soft); }
+
+.settings[data-locked="true"] .lockable { opacity: 0.4; pointer-events: none; }
+
+footer { font-size: 0.75rem; color: var(--cp-text-soft); text-align: center; max-width: min(94vw, 700px); line-height: 1.9; }
+
+.done #phaseLabel { color: var(--cp-success); }
+
+@media (max-width: 560px) {
+  body { justify-content: flex-start; gap: 14px; }
+  h1 { font-size: 1rem; }
+  .settings { gap: 14px 18px; padding: 14px 16px; width: 100%; }
+  .field { flex: 1 1 44%; }
+  .field select, .field input[type="number"] { width: 100%; font-size: 1rem; padding: 10px; }
+  .field .inline { flex-wrap: nowrap; }
+  .field input[type="number"] { min-width: 3.5rem; }
+  button { padding: 12px 22px; }
+  button.primary { flex: 1 1 auto; }
+  .controls { width: 100%; }
+  #testSound { flex: 1 1 100%; }
+  footer { line-height: 1.8; }
+}
+</style>
+</head>
+<body>
+
+<h1>BOX BREATHING</h1>
+
+<div class="stage">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <rect class="track" x="30" y="30" width="140" height="140" rx="10" />
+    <circle class="breath-orb" id="orb" cx="100" cy="100" r="30" />
+    <path class="progress" id="progressPath" d="" />
+    <circle class="marker-halo" id="markerHalo" cx="30" cy="30" r="13" />
+    <circle class="marker" id="marker" cx="30" cy="30" r="6" />
+  </svg>
+  <div class="center" id="center">
+    <div id="phaseLabel">準備</div>
+    <div id="phaseCount">—</div>
+    <div id="phaseHint">スタートを押してください</div>
+  </div>
+</div>
+
+<div class="total-bar"><div id="totalFill"></div></div>
+
+<div class="readout">
+  <div><div class="value" id="remaining">10:00</div><div class="label">残り時間</div></div>
+  <div><div class="value" id="cycles">0</div><div class="label">サイクル</div></div>
+</div>
+
+<div class="controls">
+  <button class="primary" id="startBtn">スタート</button>
+  <button id="resetBtn">リセット</button>
+</div>
+
+<div class="settings" id="settings">
+  <div class="field lockable">
+    <label for="sessionMin">セッション</label>
+    <div class="inline">
+      <select id="sessionMin">
+        <option value="3">3 分</option>
+        <option value="5">5 分</option>
+        <option value="10" selected>10 分</option>
+        <option value="15">15 分</option>
+        <option value="20">20 分</option>
+        <option value="custom">カスタム</option>
+      </select>
+      <input type="number" id="sessionCustom" min="1" max="180" step="1" value="10"
+             inputmode="numeric" aria-label="セッションの分数" />
+      <span class="unit">分</span>
+    </div>
+  </div>
+  <div class="field lockable">
+    <label for="phaseSec">1辺の秒数</label>
+    <select id="phaseSec">
+      <option value="3">3 秒</option>
+      <option value="4" selected>4 秒</option>
+      <option value="5">5 秒</option>
+      <option value="6">6 秒</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="soundType">音の種類</label>
+    <select id="soundType">
+      <option value="none">なし（無音）</option>
+      <option value="tone" selected>ソフトトーン</option>
+      <option value="chime">チャイム</option>
+      <option value="bell">ベル</option>
+      <option value="bowl">シンギングボウル</option>
+      <option value="wood">ウッドブロック</option>
+      <option value="drop">水滴</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="volume">音量</label>
+    <select id="volume">
+      <option value="0.35">小</option>
+      <option value="0.7" selected>中</option>
+      <option value="1.1">大</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="soundWhen">鳴らすタイミング</label>
+    <select id="soundWhen">
+      <option value="phase" selected>1辺ごと（4秒ごと）</option>
+      <option value="cycle">1サイクルごと</option>
+    </select>
+  </div>
+  <button id="testSound" type="button">試聴</button>
+</div>
+
+<footer>
+  右上からスタートし、時計回りに1辺ずつ「吸う → 止める → 吐く → 止める」を繰り返します。<br />
+  中央の円が広がると吸気、縮むと呼気です。楽な姿勢で、円の動きに呼吸を合わせてください。
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const PHASES = [
+    { label: "吸う",   hint: "鼻からゆっくりと",   tone: 440.00, color: "--phase-inhale" },
+    { label: "止める", hint: "肺を満たしたまま",   tone: 523.25, color: "--phase-hold" },
+    { label: "吐く",   hint: "口から細く長く",     tone: 349.23, color: "--phase-exhale" },
+    { label: "止める", hint: "空のまま静かに",     tone: 392.00, color: "--phase-hold" },
+  ];
+
+  // SVG の正方形（rect x=30 y=30 w=140 h=140）を右上から時計回りに周回する
+  const X0 = 30, Y0 = 30, X1 = 170, Y1 = 170;
+  const EDGES = [
+    { from: [X1, Y0], to: [X1, Y1] }, // 吸う: 右辺を下へ
+    { from: [X1, Y1], to: [X0, Y1] }, // 止める: 下辺を左へ
+    { from: [X0, Y1], to: [X0, Y0] }, // 吐く: 左辺を上へ
+    { from: [X0, Y0], to: [X1, Y0] }, // 止める: 上辺を右へ
+  ];
+  const R_MIN = 22, R_MAX = 58;
+
+  const el = {
+    phaseLabel: document.getElementById("phaseLabel"),
+    phaseCount: document.getElementById("phaseCount"),
+    phaseHint: document.getElementById("phaseHint"),
+    remaining: document.getElementById("remaining"),
+    cycles: document.getElementById("cycles"),
+    totalFill: document.getElementById("totalFill"),
+    marker: document.getElementById("marker"),
+    markerHalo: document.getElementById("markerHalo"),
+    orb: document.getElementById("orb"),
+    progressPath: document.getElementById("progressPath"),
+    startBtn: document.getElementById("startBtn"),
+    resetBtn: document.getElementById("resetBtn"),
+    settings: document.getElementById("settings"),
+    sessionMin: document.getElementById("sessionMin"),
+    sessionCustom: document.getElementById("sessionCustom"),
+    phaseSec: document.getElementById("phaseSec"),
+    soundType: document.getElementById("soundType"),
+    volume: document.getElementById("volume"),
+    soundWhen: document.getElementById("soundWhen"),
+    soundWhenPhase: document.querySelector('#soundWhen option[value="phase"]'),
+    testSound: document.getElementById("testSound"),
+    center: document.getElementById("center"),
+    stage: document.querySelector(".stage"),
+  };
+
+  let running = false;
+  let finished = false;
+  let elapsed = 0;          // 経過秒
+  let lastTs = null;
+  let rafId = null;
+  let lastPhaseIndex = -1;
+  let audioCtx = null;
+
+  const MIN_MINUTES = 1, MAX_MINUTES = 180;
+  const STORAGE_KEY = "boxBreathing.settings.v1";
+
+  const phaseSec = () => Number(el.phaseSec.value);
+  const sessionMinutes = () => {
+    const v = Math.round(Number(el.sessionCustom.value));
+    return Number.isFinite(v) && v >= MIN_MINUTES ? Math.min(v, MAX_MINUTES) : 10;
+  };
+  const totalSec = () => sessionMinutes() * 60;
+  const volume = () => Number(el.volume.value);
+
+  function hasOption(selectEl, val) {
+    return typeof val === "string" && [...selectEl.options].some((o) => o.value === val);
+  }
+
+  function loadSettings() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object") return;
+      const m = Math.round(Number(data.minutes));
+      if (Number.isFinite(m) && m >= MIN_MINUTES && m <= MAX_MINUTES) {
+        el.sessionCustom.value = String(m);
+      }
+      if (hasOption(el.phaseSec, data.phaseSec)) el.phaseSec.value = data.phaseSec;
+      if (hasOption(el.soundType, data.soundType)) el.soundType.value = data.soundType;
+      if (hasOption(el.volume, data.volume)) el.volume.value = data.volume;
+      if (hasOption(el.soundWhen, data.soundWhen)) el.soundWhen.value = data.soundWhen;
+    } catch (_) {}
+  }
+
+  function saveSettings() {
+    try {
+      if (!window.localStorage) return;
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        minutes: sessionMinutes(),
+        phaseSec: el.phaseSec.value,
+        soundType: el.soundType.value,
+        volume: el.volume.value,
+        soundWhen: el.soundWhen.value,
+      }));
+    } catch (_) {}
+  }
+
+  // 数値入力を正とし、プリセットと一致しなければ「カスタム」表示にする
+  function syncSessionControls() {
+    const m = String(sessionMinutes());
+    el.sessionMin.value = [...el.sessionMin.options].some((o) => o.value === m) ? m : "custom";
+  }
+
+  function fmt(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function ctx() {
+    // iOS の消音スイッチ有効時でもガイド音を鳴らす
+    if ("audioSession" in navigator && navigator.audioSession) {
+      try { navigator.audioSession.type = "playback"; } catch (_) {}
+    }
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state !== "running") {
+      const p = audioCtx.resume();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  // 単発の減衰音。type ごとに波形・倍音・減衰時間を変えて音色を作る
+  function playCue(type, freq, vol) {
+    if (type === "none") return;
+    const ac = ctx();
+    if (!ac) return;
+    try {
+      const t = ac.currentTime;
+      const out = ac.createGain();
+      out.gain.value = 1;
+      const filter = ac.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 4000;
+      out.connect(filter).connect(ac.destination);
+
+      const voice = (wave, f, peak, dur, delay = 0) => {
+        const osc = ac.createOscillator();
+        const g = ac.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(f, t + delay);
+        g.gain.setValueAtTime(0.0001, t + delay);
+        g.gain.linearRampToValueAtTime(peak * vol, t + delay + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+        osc.connect(g).connect(out);
+        osc.start(t + delay);
+        osc.stop(t + delay + dur + 0.05);
+        return osc;
+      };
+
+      switch (type) {
+        case "tone":
+          voice("sine", freq, 0.10, 0.9);
+          voice("sine", freq * 2, 0.02, 0.5);
+          break;
+        case "chime":
+          voice("triangle", freq * 2, 0.07, 1.4);
+          voice("sine", freq * 3, 0.025, 1.0);
+          break;
+        case "bell":
+          filter.frequency.value = 6000;
+          voice("sine", freq * 2, 0.08, 2.2);
+          voice("sine", freq * 2 * 2.76, 0.018, 1.2);
+          voice("sine", freq * 2 * 5.4, 0.008, 0.7);
+          break;
+        case "bowl":
+          filter.frequency.value = 2200;
+          voice("sine", freq, 0.09, 3.2);
+          voice("sine", freq * 1.005, 0.05, 3.2); // わずかな離調でうなりを出す
+          voice("sine", freq * 2.4, 0.02, 1.6);
+          break;
+        case "wood":
+          filter.frequency.value = 3000;
+          voice("triangle", freq * 3, 0.16, 0.10);
+          voice("square", freq * 5, 0.04, 0.05);
+          break;
+        case "drop": {
+          const osc = voice("sine", freq, 0.11, 0.35);
+          osc.frequency.exponentialRampToValueAtTime(freq * 2.6, t + 0.13);
+          break;
+        }
+      }
+    } catch (_) { /* 音声が使えない環境では無視 */ }
+  }
+
+  function endChime() {
+    const type = el.soundType.value;
+    if (type === "none") return;
+    [1, 1.25, 1.5].forEach((m, i) =>
+      setTimeout(() => playCue(type, 392 * m, volume() * 0.9), i * 340)
+    );
+  }
+
+  let wakeLock = null;
+
+  // 瞑想中にスマホの画面が自動で消えないようにする（非対応端末では何もしない）
+  async function requestWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    try { wakeLock = await navigator.wakeLock.request("screen"); } catch (_) { wakeLock = null; }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  }
+
+  // 「1辺ごと」なら全フェーズ、「1サイクルごと」なら吸気の頭だけ鳴らす
+  function cuePhase(index, phase) {
+    if (el.soundWhen.value === "cycle" && index !== 0) return;
+    playCue(el.soundType.value, phase.tone, volume());
+  }
+
+  // 完了済みの辺 + 現在の辺の途中まで、を1本のパスで描く
+  function buildProgressPath(index, t) {
+    const pts = [EDGES[0].from];
+    for (let i = 0; i < index; i++) pts.push(EDGES[i].to);
+    const e = EDGES[index];
+    pts.push([lerp(e.from[0], e.to[0], t), lerp(e.from[1], e.to[1], t)]);
+    return "M " + pts.map((p) => p[0].toFixed(2) + " " + p[1].toFixed(2)).join(" L ");
+  }
+
+  function render() {
+    const remain = Math.max(0, totalSec() - elapsed);
+    el.remaining.textContent = fmt(remain);
+    el.totalFill.style.width = Math.min(100, (elapsed / totalSec()) * 100) + "%";
+
+    const ps = phaseSec();
+    const cycleLen = ps * 4;
+    el.cycles.textContent = Math.floor(elapsed / cycleLen);
+
+    const inCycle = elapsed % cycleLen;
+    const index = Math.floor(inCycle / ps);
+    const t = (inCycle % ps) / ps;
+    const phase = PHASES[index];
+
+    if (index !== lastPhaseIndex) {
+      lastPhaseIndex = index;
+      el.phaseLabel.textContent = phase.label;
+      el.phaseHint.textContent = phase.hint;
+      document.documentElement.style.setProperty("--phase-color", `var(${phase.color})`);
+      if (running) cuePhase(index, phase);
+    }
+    el.phaseCount.textContent = Math.min(ps, Math.floor(t * ps) + 1);
+
+    const e = EDGES[index];
+    const mx = lerp(e.from[0], e.to[0], t);
+    const my = lerp(e.from[1], e.to[1], t);
+    el.marker.setAttribute("cx", mx);
+    el.marker.setAttribute("cy", my);
+    el.markerHalo.setAttribute("cx", mx);
+    el.markerHalo.setAttribute("cy", my);
+    el.progressPath.setAttribute("d", buildProgressPath(index, t));
+
+    // イージングをかけた呼吸オーブの半径
+    const ease = (x) => 0.5 - Math.cos(Math.PI * x) / 2;
+    let r;
+    if (index === 0) r = lerp(R_MIN, R_MAX, ease(t));
+    else if (index === 1) r = R_MAX;
+    else if (index === 2) r = lerp(R_MAX, R_MIN, ease(t));
+    else r = R_MIN;
+    el.orb.setAttribute("r", r.toFixed(2));
+  }
+
+  function loop(ts) {
+    if (!running) return;
+    if (lastTs === null) lastTs = ts;
+    // タブが非表示だった間の差分で一気に進むのを防ぐ
+    elapsed += Math.min((ts - lastTs) / 1000, 0.5);
+    lastTs = ts;
+
+    if (elapsed >= totalSec()) {
+      elapsed = totalSec();
+      render();
+      finish();
+      return;
+    }
+    render();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function finish() {
+    running = false;
+    finished = true;
+    lastTs = null;
+    cancelAnimationFrame(rafId);
+    releaseWakeLock();
+    el.center.classList.add("done");
+    el.phaseLabel.textContent = "お疲れさま";
+    el.phaseCount.textContent = "✓";
+    el.phaseHint.textContent = sessionMinutes() + " 分の瞑想が完了しました";
+    el.startBtn.textContent = "もう一度";
+    el.settings.dataset.locked = "false";
+    el.progressPath.style.opacity = "0.25";
+    endChime();
+  }
+
+  function start() {
+    if (finished) reset();
+    running = true;
+    finished = false;
+    lastTs = null;
+    lastPhaseIndex = -1;
+    el.startBtn.textContent = "一時停止";
+    el.settings.dataset.locked = "true";
+    el.progressPath.style.opacity = "1";
+    el.center.classList.remove("done");
+    playCue(el.soundType.value, PHASES[0].tone, volume());
+    requestWakeLock();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function pause() {
+    running = false;
+    lastTs = null;
+    cancelAnimationFrame(rafId);
+    releaseWakeLock();
+    el.startBtn.textContent = "再開";
+    el.settings.dataset.locked = "false";
+    el.phaseHint.textContent = "一時停止中";
+  }
+
+  function reset() {
+    running = false;
+    finished = false;
+    elapsed = 0;
+    lastTs = null;
+    lastPhaseIndex = -1;
+    cancelAnimationFrame(rafId);
+    el.startBtn.textContent = "スタート";
+    el.settings.dataset.locked = "false";
+    el.center.classList.remove("done");
+    el.progressPath.style.opacity = "1";
+    el.progressPath.setAttribute("d", "");
+    el.orb.setAttribute("r", R_MIN);
+    el.marker.setAttribute("cx", X1); el.marker.setAttribute("cy", Y0);
+    el.markerHalo.setAttribute("cx", X1); el.markerHalo.setAttribute("cy", Y0);
+    document.documentElement.style.setProperty("--phase-color", "var(--phase-inhale)");
+    el.phaseLabel.textContent = "準備";
+    el.phaseCount.textContent = "—";
+    el.phaseHint.textContent = "スタートを押してください";
+    el.remaining.textContent = fmt(totalSec());
+    el.cycles.textContent = "0";
+    el.totalFill.style.width = "0%";
+  }
+
+  function syncSoundLabel() {
+    el.soundWhenPhase.textContent = `1辺ごと（${phaseSec()}秒ごと）`;
+  }
+
+  el.startBtn.addEventListener("click", () => (running ? pause() : start()));
+  el.resetBtn.addEventListener("click", reset);
+
+  el.sessionMin.addEventListener("change", () => {
+    if (el.sessionMin.value === "custom") { el.sessionCustom.focus(); el.sessionCustom.select(); return; }
+    el.sessionCustom.value = el.sessionMin.value;
+    saveSettings();
+    reset();
+  });
+  el.sessionCustom.addEventListener("input", () => {
+    if (el.sessionCustom.value === "") return; // 入力途中は確定させない
+    syncSessionControls();
+    saveSettings();
+    reset();
+  });
+  el.sessionCustom.addEventListener("blur", () => {
+    el.sessionCustom.value = sessionMinutes();
+    syncSessionControls();
+    saveSettings();
+    reset();
+  });
+  el.sessionCustom.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") el.sessionCustom.blur();
+    ev.stopPropagation(); // スペース／R のショートカットを入力中は無効化
+  });
+
+  el.phaseSec.addEventListener("change", () => { syncSoundLabel(); saveSettings(); reset(); });
+  el.soundType.addEventListener("change", () => { saveSettings(); playCue(el.soundType.value, PHASES[0].tone, volume()); });
+  el.volume.addEventListener("change", () => { saveSettings(); playCue(el.soundType.value, PHASES[0].tone, volume()); });
+  el.soundWhen.addEventListener("change", saveSettings);
+  el.testSound.addEventListener("click", () => playCue(el.soundType.value, PHASES[0].tone, volume()));
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.code === "Space") { ev.preventDefault(); running ? pause() : start(); }
+    if (ev.key.toLowerCase() === "r") reset();
+  });
+
+  // 画面復帰時に Wake Lock を取り直す（OS が自動解放するため）
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && running) { lastTs = null; requestWakeLock(); }
+  });
+
+  loadSettings();
+  syncSoundLabel();
+  syncSessionControls();
+  reset();
+
+  const loc = window.location || {};
+  if ("serviceWorker" in navigator && (loc.protocol === "https:" || loc.hostname === "localhost" || loc.hostname === "127.0.0.1")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
